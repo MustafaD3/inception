@@ -1,0 +1,69 @@
+name: inception
+services:
+  mariadb:
+    image: mariadb:inception
+    build: ./requirements/mariadb
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      DB_NAME: ${DB_NAME:?DB_NAME missing}
+      DB_USER: ${DB_USER:?DB_USER missing}
+    secrets: [db_password]
+    volumes:
+      - type: volume
+        source: db_data
+        target: /var/lib/mysql
+        volume:
+          nocopy: true
+    networks: [inception]
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb --protocol=socket -uroot -Nse 'SELECT @@GLOBAL.skip_networking' | grep -qx 0"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+  wordpress:
+    image: wordpress:inception
+    build: ./requirements/wordpress
+    pull_policy: never
+    restart: unless-stopped
+    env_file: .env
+    secrets: [db_password, wp_owner_password, wp_reader_password]
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    volumes:
+      - wp_data:/var/www/html
+    networks: [inception]
+
+  nginx:
+    image: nginx:inception
+    build: ./requirements/nginx
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME:?DOMAIN_NAME missing}
+    depends_on: [wordpress]
+    ports:
+      - "443:443"
+    volumes:
+      - wp_data:/var/www/html:ro
+    networks: [inception]
+
+networks:
+  inception:
+    driver: bridge
+
+volumes:
+  db_data:
+    name: inception_db
+  wp_data:
+    name: inception_wp
+
+secrets:
+  db_password:
+    file: ../secrets/db_password.txt
+  wp_owner_password:
+    file: ../secrets/wp_owner_password.txt
+  wp_reader_password:
+    file: ../secrets/wp_reader_password.txt
