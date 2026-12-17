@@ -1,5 +1,5 @@
 server {
-    listen 443 ssl;
+    listen ${HTTPS_PORT} ssl;
     server_name $DOMAIN_NAME;
     ssl_certificate /etc/nginx/tls/site.crt;
     ssl_certificate_key /etc/nginx/tls/site.key;
@@ -21,6 +21,7 @@ server {
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         fastcgi_param HTTPS on;
-        fastcgi_pass wordpress:9000;
+        fastcgi_param HTTP_HOST $http_host;
+        fastcgi_pass wordpress:${FPM_PORT};
     }
 }

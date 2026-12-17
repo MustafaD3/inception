@@ -8,6 +8,7 @@ services:
     environment:
       DB_NAME: ${DB_NAME:?DB_NAME missing}
       DB_USER: ${DB_USER:?DB_USER missing}
+      DB_PORT: "${DB_PORT:-3306}"
     secrets: [db_password]
     volumes:
       - type: volume
@@ -17,7 +18,7 @@ services:
           nocopy: true
     networks: [inception]
     healthcheck:
-      test: ["CMD-SHELL", "mariadb --protocol=socket -uroot -Nse 'SELECT @@GLOBAL.skip_networking' | grep -qx 0"]
+      test: ["CMD-SHELL", "mariadb --protocol=socket -uroot -Nse 'SELECT IF(@@GLOBAL.skip_networking,0,@@GLOBAL.port)' | grep -Fxq \"$$DB_PORT\""]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -28,6 +29,11 @@ services:
     pull_policy: never
     restart: unless-stopped
     env_file: .env
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME:?DOMAIN_NAME missing}
+      HTTPS_PORT: "${HTTPS_PORT:-443}"
+      DB_PORT: "${DB_PORT:-3306}"
+      FPM_PORT: "${FPM_PORT:-9000}"
     secrets: [db_password, wp_owner_password, wp_reader_password]
     depends_on:
       mariadb:
@@ -43,9 +49,14 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN_NAME: ${DOMAIN_NAME:?DOMAIN_NAME missing}
-    depends_on: [wordpress]
+      FPM_PORT: "${FPM_PORT:-9000}"
+      HTTPS_PORT: "${HTTPS_PORT:-443}"
+    depends_on:
+      wordpress:
+        condition: service_started
+        restart: true
     ports:
-      - "443:443"
+      - "${HTTPS_PORT:-443}:${HTTPS_PORT:-443}"
     volumes:
       - wp_data:/var/www/html:ro
     networks: [inception]
@@ -57,8 +68,18 @@ networks:
 volumes:
   db_data:
     name: inception_db
+    driver: local
+    driver_opts:
+      type: overlay
+      device: overlay
+      o: lowerdir=/home/mdalkili/data/db/lower,upperdir=/home/mdalkili/data/db/files,workdir=/home/mdalkili/data/db/work
   wp_data:
     name: inception_wp
+    driver: local
+    driver_opts:
+      type: overlay
+      device: overlay
+      o: lowerdir=/home/mdalkili/data/wp/lower,upperdir=/home/mdalkili/data/wp/files,workdir=/home/mdalkili/data/wp/work
 
 secrets:
   db_password:

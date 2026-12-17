@@ -14,14 +14,14 @@ Enter your Debian password if `sudo` asks. The first launch can take several min
 
 | Task | Command from the project root |
 | --- | --- |
-| Check configuration | `make check` |
+| Check configuration and prepare missing local files | `make check` |
 | Start or rebuild | `make` |
 | Show service status | `make ps` |
 | Read the last 80 log lines per service | `make logs` |
 | Stop and remove the containers and project network | `make down` |
 | Recreate the containers and keep site data | `make re` |
 
-The two named volumes retain your work. Avoid commands that remove volumes, including `docker compose down -v`.
+The two named volumes retain your work. Their files are under `/home/mdalkili/data/db/files` and `/home/mdalkili/data/wp/files`. Deleting that data tree destroys the website. If startup reports old Docker storage, stop and use [the migration guide](DEV_DOC.md#2-prepare-storage). Avoid commands that remove volumes, including `docker compose down -v`.
 
 ## Open the site and sign in
 
@@ -40,7 +40,7 @@ The local certificate is self-signed and may change when NGINX is recreated. A b
 | WordPress subscriber | `WP_READER` | `secrets/wp_reader_password.txt` |
 | WordPress database connection | `DB_USER` | `secrets/db_password.txt` |
 
-The Debian login and database account are separate from WordPress logins. Check the account names without displaying passwords.
+The default WordPress administrator is `mdalkili42`. The subscriber is `mdalkili`. The Debian login and database account are separate from WordPress logins. Check the account names without displaying passwords.
 
 ```bash
 grep -E '^(WP_OWNER|WP_READER)=' srcs/.env
@@ -50,7 +50,7 @@ Read only the file for the account you are authorized to use, in a private sessi
 
 ## Verify operation
 
-Run this from the repository root after each recreation of NGINX.
+Run this from the repository root after each recreation of NGINX. The commands use the required port 443. During a temporary port test, use the same port in the browser and both curl URLs, for example `https://mdalkili.42.fr:8443/wp-admin/`.
 
 ```bash
 make ps
