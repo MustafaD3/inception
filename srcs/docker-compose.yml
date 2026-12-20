@@ -9,7 +9,7 @@ services:
       DB_NAME: ${DB_NAME:?DB_NAME missing}
       DB_USER: ${DB_USER:?DB_USER missing}
       DB_PORT: "${DB_PORT:-3306}"
-    secrets: [db_password]
+    secrets: [db_password, db_root_password]
     volumes:
       - type: volume
         source: db_data
@@ -18,7 +18,7 @@ services:
           nocopy: true
     networks: [inception]
     healthcheck:
-      test: ["CMD-SHELL", "mariadb --protocol=socket -uroot -Nse 'SELECT IF(@@GLOBAL.skip_networking,0,@@GLOBAL.port)' | grep -Fxq \"$$DB_PORT\""]
+      test: ["CMD", "/usr/local/bin/start-db", "healthcheck"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -82,6 +82,8 @@ volumes:
       o: lowerdir=/home/mdalkili/data/wp/lower,upperdir=/home/mdalkili/data/wp/files,workdir=/home/mdalkili/data/wp/work
 
 secrets:
+  db_root_password:
+    file: ../secrets/db_root_password.txt
   db_password:
     file: ../secrets/db_password.txt
   wp_owner_password:

@@ -1,79 +1,33 @@
-# Inception user guide
+# Using Inception
 
-## Start and stop the site
+NGINX serves the site over HTTPS. WordPress manages pages and media. MariaDB stores posts, settings and users.
 
-Open a terminal in the Debian VM. The commands below assume the repository is in `~/inception`. If you are setting up a new VM, complete [the developer setup](DEV_DOC.md) first.
+## Start and stop
 
-```bash
-cd ~/inception
-make
-make ps
-```
+After [manual preparation](DEV_DOC.md), open a terminal in the project folder on the VM.
 
-Enter your Debian password if `sudo` asks. The first launch can take several minutes. Three services should be running. NGINX accepts HTTPS connections, WordPress displays the site and MariaDB stores posts, settings and accounts.
-
-| Task | Command from the project root |
+| Command | Action |
 | --- | --- |
-| Check configuration and prepare missing local files | `make check` |
-| Start or rebuild | `make` |
-| Show service status | `make ps` |
-| Read the last 80 log lines per service | `make logs` |
-| Stop and remove the containers and project network | `make down` |
-| Recreate the containers and keep site data | `make re` |
+| `make` | Build and start the site |
+| `make ps` | Check all three services |
+| `make logs` | Read recent messages |
+| `make down` | Stop the site and keep its data |
 
-The two named volumes retain your work. Their files are under `/home/mdalkili/data/db/files` and `/home/mdalkili/data/wp/files`. Deleting that data tree destroys the website. If startup reports old Docker storage, stop and use [the migration guide](DEV_DOC.md#2-prepare-storage). Avoid commands that remove volumes, including `docker compose down -v`.
+## Sign in
 
-## Open the site and sign in
+Open the [site](https://mdalkili.42.fr/) or [dashboard](https://mdalkili.42.fr/wp-admin/) in the VM. The local certificate is self-signed. Verify the address and certificate before signing in.
 
-Use a browser **inside the Debian VM**.
-
-- Read the [WordPress site](https://mdalkili.42.fr/).
-- Sign in to the [dashboard](https://mdalkili.42.fr/wp-admin/) with the administrator account to manage posts, media and users. A subscriber has limited access.
-
-The local certificate is self-signed and may change when NGINX is recreated. A browser warning can mean the issuer is unknown. Check the address, hostname and certificate before entering a password. The verification command below uses the current certificate from the local NGINX container.
-
-## Find and manage credentials
-
-| Account | Username setting in `srcs/.env` | Local password file |
+| Account | Default login | Password file |
 | --- | --- | --- |
-| WordPress administrator | `WP_OWNER` | `secrets/wp_owner_password.txt` |
-| WordPress subscriber | `WP_READER` | `secrets/wp_reader_password.txt` |
-| WordPress database connection | `DB_USER` | `secrets/db_password.txt` |
+| Administrator | `mdalkili42` | `secrets/wp_owner_password.txt` |
+| Subscriber | `mdalkili` | `secrets/wp_reader_password.txt` |
+| WordPress database | `inception` | `secrets/db_password.txt` |
+| MariaDB administrator | `root` | `secrets/db_root_password.txt` |
 
-The default WordPress administrator is `mdalkili42`. The subscriber is `mdalkili`. The Debian login and database account are separate from WordPress logins. Check the account names without displaying passwords.
+Read passwords privately. To change a WordPress password, use **Users → Profile**, then update its local file. Editing the file alone leaves the account unchanged. Keep passwords out of Git and coordinate database changes with the developer.
 
-```bash
-grep -E '^(WP_OWNER|WP_READER)=' srcs/.env
-```
+## Verify the site
 
-Read only the file for the account you are authorized to use, in a private session. Keep the files out of Git and screenshots. For an existing WordPress account, change its password in **Users → Profile** or **Users → All Users** and update the corresponding local password file securely. Editing the file alone does not reset an existing account. Ask the developer to coordinate any database password change.
-
-## Verify operation
-
-Run this from the repository root after each recreation of NGINX. The commands use the required port 443. During a temporary port test, use the same port in the browser and both curl URLs, for example `https://mdalkili.42.fr:8443/wp-admin/`.
-
-```bash
-make ps
-(
-  set -e
-  cert=$(mktemp)
-  trap 'rm -f -- "$cert"' EXIT
-  sudo docker compose --env-file srcs/.env -f srcs/docker-compose.yml exec -T nginx cat /etc/nginx/tls/site.crt > "$cert"
-  curl --cacert "$cert" -sSI https://mdalkili.42.fr/
-  curl --cacert "$cert" -sSI https://mdalkili.42.fr/wp-admin/
-)
-```
-
-Expect a healthy database, three running services and a home page response of `200`. An unauthenticated request to the dashboard normally redirects to the login page. Check that the redirect stays on the correct domain.
-
-To test persistence, save a draft and upload an image. Run `make down` followed by `make`. Once the site is ready, sign in again and check both the draft and the full-size image.
-
-## If something goes wrong
-
-| Symptom | First check |
-| --- | --- |
-| Site address cannot be found | Run `getent hosts mdalkili.42.fr` inside the VM. Check the hosts file on the computer running the browser. |
-| Connection refused | Run `make ps` and check that NGINX publishes port 443. |
-| 502 response | Allow time for the first WordPress download. Check `make logs` for PHP-FPM startup errors. |
-| Login rejected | Verify the username and its role. The current database account may differ from the original setup values. |
-| Unexpected setup wizard or missing posts | Stop making changes. Ask the developer to verify both volume paths and the selected database before starting a new installation. |
+1. Run `make ps`. Expect three running services and a healthy MariaDB. If the site stays unavailable, check `make logs`.
+2. As administrator, edit a page and verify it in the browser. As subscriber, comment on a post with comments enabled.
+3. Reboot the VM, run `make` again and check that the changes remain.
