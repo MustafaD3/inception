@@ -4,6 +4,12 @@ DC = sudo docker compose --env-file srcs/.env -f srcs/docker-compose.yml
 all: up
 
 up: check
+	sudo mkdir -p /home/mdalkili/data/db/lower
+	sudo mkdir -p /home/mdalkili/data/db/files
+	sudo mkdir -p /home/mdalkili/data/db/work
+	sudo mkdir -p /home/mdalkili/data/wp/lower
+	sudo mkdir -p /home/mdalkili/data/wp/files
+	sudo mkdir -p /home/mdalkili/data/wp/work
 	$(DC) up -d --build
 
 down:
